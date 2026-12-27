@@ -129,6 +129,11 @@ pub fn is_console(stack: &str) -> bool {
     words(stack).contains(" console ")
 }
 
+/// Whether a stack makes a library ("Rust (library)"): there is no program to start or picture.
+pub fn is_library(stack: &str) -> bool {
+    words(stack).contains(" library ")
+}
+
 pub fn get(name: &str) -> Option<&'static Stack> {
     catalogue().iter().find(|s| s.name == name)
 }
@@ -264,6 +269,10 @@ pub fn language_files(app: &std::path::Path) -> LanguageFiles {
 /// describes it. Returns the stack and the toolchain the turn wrote, to check the build with.
 pub fn moved_to(stack: &str, asked: &'static str, app: &std::path::Path, before: &LanguageFiles) -> Option<(&'static str, &'static str)> {
     use craft_anything_engines::game::Builder;
+    // A library asked for later is a part of the project, which still has its program to check.
+    if is_library(asked) {
+        return None;
+    }
     let asked = if Builder::from_stack(asked) == Some(Builder::Rust) { rust_stack_in(app)?.name.as_str() } else { asked };
     let now = language_files(app);
     let files = |all: &LanguageFiles, name: &str| all.iter().find(|(n, _)| *n == name).map_or(Some(Vec::new()), |(_, f)| f.clone());
@@ -539,6 +548,15 @@ mod tests {
         // Electron's own dependency is there, so only the language guard can keep the stack.
         std::fs::write(d.path().join("package.json"), r#"{"devDependencies": {"electron": "39"}}"#).unwrap();
         assert_eq!(moved_to("React + TypeScript (Vite)", "Electron", d.path(), &Vec::new()), None, "one language: the stack stays");
+    }
+
+    #[test]
+    fn a_library_added_later_leaves_the_app_its_stack() {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::write(d.path().join("Cargo.toml"), "[package]\nname = \"parser\"\n").unwrap();
+        let asked = asked_for(&words("Write a Rust library for the parser and use it")).unwrap();
+        assert!(is_library(&asked.name), "{}", asked.name);
+        assert_eq!(moved_to("Electron", &asked.name, d.path(), &Vec::new()), None);
     }
 
     /// Go, C# and Java have stacks too, so a build moved to one of them is recorded and checked

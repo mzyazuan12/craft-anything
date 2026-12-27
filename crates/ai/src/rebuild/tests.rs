@@ -5537,6 +5537,10 @@ fn a_console_stack_with_no_original_is_checked_by_its_build_not_pictured() {
 fn a_library_is_checked_by_its_build_alone() {
     let request = "Port the parser of this app to a Rust library";
     assert_eq!(choose(request, &TargetRef::None).1, "Rust (library)");
+    let of_a_game = "Port this game's save parser to a Rust library";
+    assert_eq!(choose(of_a_game, &TargetRef::None).1, "Rust (library)");
+    assert_eq!(kind_of(of_a_game, &TargetRef::None, "Rust (library)"), "app", "nothing to play or picture");
+    assert_eq!(kind_of(of_a_game, &TargetRef::None, "Rust + macroquad"), "game");
     let d = tempfile::tempdir().unwrap();
     let mut ws = Workspace::create(d.path(), "Parser", request, TargetRef::None).unwrap();
     ws.manifest.stack = "Rust (library)".into();

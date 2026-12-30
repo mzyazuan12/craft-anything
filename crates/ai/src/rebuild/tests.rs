@@ -548,6 +548,14 @@ fn an_engine_default_still_follows_what_the_request_asks_for() {
     assert_eq!(stack("A snake game with Bevy", "rust"), "Bevy");
     assert_eq!(stack("Port this app's settings to a Rust library crate, no UI", "rust"), "Rust (library)");
     assert_eq!(stack("A notes app that stores notes with a Rust library", "rust"), "Rust + egui (eframe)", "an app that uses a library");
+    for request in [
+        "Make a windowed notes app with egui and write a Rust library for its parser",
+        "Build a desktop notes app. Create a Rust library for sync",
+        "Rebuild this app and port its parser to a Rust library",
+    ] {
+        assert_eq!(stack(request, "rust"), "Rust + egui (eframe)", "the library is a part of the app: {request}");
+    }
+    assert_eq!(stack("I want you to write a Rust library that reads notes", "rust"), "Rust (library)");
     // Anything else keeps the engine's game default.
     assert_eq!(stack("Make something", "rust"), "Rust + macroquad");
     assert_eq!(stack("A snake game", "rust"), "Rust + macroquad");

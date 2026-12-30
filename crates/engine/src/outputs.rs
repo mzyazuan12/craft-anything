@@ -360,8 +360,7 @@ struct CargoPrograms {
 
 /// The programs `app`'s Cargo packages declare or Cargo discovers (`src/main.rs`, `src/bin/…`),
 /// best first (see [`built_program`]).
-#[cfg(test)]
-fn cargo_programs(app: &Path) -> Vec<String> {
+pub fn cargo_programs(app: &Path) -> Vec<String> {
     cargo_programs_known(app).names
 }
 

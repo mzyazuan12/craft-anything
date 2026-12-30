@@ -185,12 +185,14 @@ pub fn used_in(app: &std::path::Path) -> Option<&'static Stack> {
 /// recorded under that library. Other game engines keep their stack (their editor is found for
 /// it), and a stack whose non-Node language's files are still in `app` keeps its name (a
 /// Cargo.toml left before a move, #1837). Everything else is read from package.json, as before.
-/// Rust dependencies are read only for the Rust game default: a named stack's Cargo.toml may be
-/// left from before a move to another language, so it never replaces that stack.
+/// Rust dependencies are read only for the Rust game default, and for a library that came to hold
+/// a program, which then is what gets checked: another named stack's Cargo.toml may be left from
+/// before a move to another language, so it never replaces that stack.
 pub fn recorded_after_build(recorded: &str, app: &std::path::Path) -> Option<&'static Stack> {
     use craft_anything_engines::game::Builder;
     let game = Builder::from_stack(recorded);
-    if game == Some(Builder::Rust) {
+    let library_with_a_program = || is_library(recorded) && !craft_anything_engine::outputs::cargo_programs(app).is_empty();
+    if game == Some(Builder::Rust) || library_with_a_program() {
         return rust_stack_in(app);
     }
     if game.is_some() || holds_its_language(recorded, app) {
@@ -536,6 +538,23 @@ mod tests {
         assert_eq!(recorded("Rust + macroquad"), None, "a broken Cargo.toml is no stack, not a crash");
         std::fs::remove_file(app.join("Cargo.toml")).unwrap();
         assert_eq!(recorded("Rust + macroquad"), None, "no Cargo.toml: nothing to change");
+    }
+
+    /// A library that came to hold a windowed program is an app to picture; one that only uses a
+    /// window library (a set of egui widgets) has nothing to start.
+    #[test]
+    fn a_library_with_a_windowed_program_is_recorded_as_an_app() {
+        let d = tempfile::tempdir().unwrap();
+        let app = d.path();
+        let recorded = || recorded_after_build("Rust (library)", app).map(|s| s.name.as_str());
+        std::fs::create_dir_all(app.join("src")).unwrap();
+        std::fs::write(app.join("Cargo.toml"), "[package]\nname = \"notes\"\nversion = \"0.1.0\"\n[dependencies]\neframe = \"0.37\"\n").unwrap();
+        std::fs::write(app.join("src/lib.rs"), "").unwrap();
+        assert_eq!(recorded(), None, "widgets for other apps");
+        std::fs::write(app.join("src/main.rs"), "fn main() {}").unwrap();
+        assert_eq!(recorded(), Some("Rust + egui (eframe)"), "whether or not it is built yet");
+        std::fs::write(app.join("Cargo.toml"), "[package]\nname = \"notes\"\nversion = \"0.1.0\"\n").unwrap();
+        assert_eq!(recorded(), None, "a program with no window has nothing to picture");
     }
 
     /// #1837: a Rust project rewritten in Python still holds its Cargo.toml until it's moved out.

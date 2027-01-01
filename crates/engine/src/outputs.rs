@@ -605,6 +605,11 @@ pub fn cargo_program_dependencies(app: &Path) -> Vec<String> {
     cargo_programs_known(app).dependencies
 }
 
+/// Whether one of these crates opens a window.
+pub fn has_window_library(dependencies: &[String]) -> bool {
+    dependencies.iter().any(|d| WINDOW_CRATES.contains(&d.as_str()))
+}
+
 /// The package names a Cargo dependency table lists, by `package` when it renames one.
 fn cargo_dependency_names(table: Option<&toml::Value>) -> Vec<String> {
     table

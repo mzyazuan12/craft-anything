@@ -208,10 +208,11 @@ pub fn recorded_after_build(recorded: &str, app: &std::path::Path) -> Option<&'s
     if game == Some(Builder::Rust) {
         return rust_stack_in(app);
     }
-    if is_library(recorded)
-        && let Some(app_stack) = rust_stack_using(&craft_anything_engine::outputs::cargo_program_dependencies(app))
-    {
-        return Some(app_stack);
+    if is_library(recorded) {
+        let deps = craft_anything_engine::outputs::cargo_program_dependencies(app);
+        if craft_anything_engine::outputs::has_window_library(&deps) {
+            return rust_stack_using(&deps).or_else(|| get(BUILDERS_CHOICE));
+        }
     }
     if game.is_some() || holds_its_language(recorded, app) {
         return None;
@@ -577,6 +578,8 @@ mod tests {
         assert_eq!(recorded(), Some("Rust + egui (eframe)"), "whether or not it is built yet");
         std::fs::write(app.join("Cargo.toml"), "[package]\nname = \"notes\"\nversion = \"0.1.0\"\n").unwrap();
         assert_eq!(recorded(), None, "a program with no window has nothing to picture");
+        std::fs::write(app.join("Cargo.toml"), "[package]\nname = \"notes\"\nversion = \"0.1.0\"\n[dependencies]\niced = \"0.13\"\n").unwrap();
+        assert_eq!(recorded(), Some(BUILDERS_CHOICE), "a window library with no stack is pictured too");
         // In a workspace, the package that holds the program says what the program uses.
         std::fs::remove_file(app.join("src/main.rs")).unwrap();
         let member = app.join("crates/viewer");

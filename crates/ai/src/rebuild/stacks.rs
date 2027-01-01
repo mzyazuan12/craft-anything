@@ -152,13 +152,27 @@ pub fn resolve(name: &str) -> Option<&'static Stack> {
     catalogue().iter().find(|s| s.name.eq_ignore_ascii_case(n) || s.engine.as_deref().is_some_and(|e| e.eq_ignore_ascii_case(n)))
 }
 
-/// Words that ask for something new to be made.
-const MAKES: &[&str] = &[" make ", " build ", " rebuild ", " create ", " write ", " develop ", " clone "];
+/// Verbs that ask for something new to be made.
+const MAKES: &[&str] = &["make", "build", "rebuild", "create", "write", "develop", "clone"];
+/// Verbs that ask for something there is to become something else.
+const TURNS: &[&str] = &["port", "convert", "turn", "rewrite", "translate", "move", "extract"];
 
 /// Whether `phrase` asks for `stack` in `words`. A library has to be the first thing asked for:
 /// in "make a notes app and write a Rust library for its parser" it is a part of the app.
 fn asks_for(stack: &Stack, phrase: &str, words: &str) -> bool {
-    words.split_once(phrase).is_some_and(|(before, _)| !is_library(&stack.name) || !MAKES.iter().any(|m| before.contains(m)))
+    let Some((before, _)) = words.split_once(phrase) else { return false };
+    if !is_library(&stack.name) {
+        return true;
+    }
+    let makes = |w: &str| MAKES.contains(&w);
+    let mut verbs = before.split(' ').filter(|w| makes(w) || TURNS.contains(w));
+    let first = verbs.next();
+    if phrase.split(' ').any(makes) {
+        return first.is_none();
+    }
+    // "To a Rust library" goes with a verb before it: "make this into a Rust library" asks for the
+    // library alone, "make a notes app and port its parser to a Rust library" for an app first.
+    !(first.is_some_and(makes) && verbs.next().is_some())
 }
 
 /// The first stack whose phrases appear in `words` (a request through [`words`]).

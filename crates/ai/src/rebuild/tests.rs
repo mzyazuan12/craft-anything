@@ -5552,6 +5552,12 @@ fn a_library_is_checked_by_its_build_alone() {
     assert_eq!(choose(of_a_game, &TargetRef::None).1, "Rust (library)");
     assert_eq!(kind_of(of_a_game, &TargetRef::None, "Rust (library)"), "app", "nothing to play or picture");
     assert_eq!(kind_of(of_a_game, &TargetRef::None, "Rust + macroquad"), "game");
+    let of_a_website = "Port this website's date parser to a Rust library";
+    let site = TargetRef::Website { url: "https://example.com".into() };
+    assert_eq!(choose(of_a_website, &site).1, "Rust (library)");
+    for target in [TargetRef::None, site] {
+        assert_eq!(kind_of(of_a_website, &target, "Rust (library)"), "app", "no page to compare: {target:?}");
+    }
     let d = tempfile::tempdir().unwrap();
     let mut ws = Workspace::create(d.path(), "Parser", request, TargetRef::None).unwrap();
     ws.manifest.stack = "Rust (library)".into();

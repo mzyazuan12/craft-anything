@@ -92,10 +92,6 @@ impl TargetKind for GameKind {
     /// A game wins when the stack is a game engine, or when the request says game, gameplay,
     /// player, or the matching word in another language the catalogues translate.
     fn detect(&self, cx: &DetectCx) -> Option<u32> {
-        // "Port this game's save parser to a Rust library" makes nothing to play.
-        if stacks::is_library(cx.stack) {
-            return None;
-        }
         // Built with a game engine (the person picked a game on Make): a game whatever its words
         // say ("Clone <its title> 1:1" never says "game").
         // The Rust default is rewritten to the Bevy stack when the build uses it.

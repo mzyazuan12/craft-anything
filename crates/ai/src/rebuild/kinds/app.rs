@@ -33,7 +33,12 @@ impl TargetKind for AppKind {
         }
     }
 
-    fn detect(&self, _cx: &DetectCx) -> Option<u32> {
+    fn detect(&self, cx: &DetectCx) -> Option<u32> {
+        // A library has nothing to play or to compare with a page, whatever it is made from ("port
+        // this game's save parser to a Rust library"), so this kind claims it before the others.
+        if stacks::is_library(cx.stack) {
+            return Some(300);
+        }
         // Whatever isn't recognised as something else is an app.
         Some(1)
     }

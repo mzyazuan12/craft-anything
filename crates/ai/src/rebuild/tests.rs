@@ -5559,6 +5559,12 @@ fn a_library_is_checked_by_its_build_alone() {
         assert_eq!(kind_of(of_a_website, &target, "Rust (library)"), "app", "no page to compare: {target:?}");
     }
     let d = tempfile::tempdir().unwrap();
+    let mut from_site = Workspace::create(d.path(), "Dates", of_a_website, TargetRef::Website { url: "https://example.com".into() }).unwrap();
+    from_site.manifest.stack = "Rust (library)".into();
+    for deep in [false, true] {
+        let b = brief(&from_site, "app", deep, true, None, false, None);
+        assert!(b.contains("capture/") && !b.contains("Match it exactly"), "no page to match: {b}");
+    }
     let mut ws = Workspace::create(d.path(), "Parser", request, TargetRef::None).unwrap();
     ws.manifest.stack = "Rust (library)".into();
     ws.save().unwrap();

@@ -590,6 +590,14 @@ mod tests {
         assert_eq!(recorded(), None, "a member with widgets and no program");
         std::fs::write(member.join("src/main.rs"), "fn main() {}").unwrap();
         assert_eq!(recorded(), Some("Rust + egui (eframe)"), "the member's program opens a window");
+        // The window may come from the project's own library, which the program only calls.
+        let root = "[package]\nname = \"notes\"\nversion = \"0.1.0\"\n[dependencies]\neframe = \"0.37\"\n[workspace]\nmembers = [\"crates/*\"]\n";
+        std::fs::write(app.join("Cargo.toml"), root).unwrap();
+        let viewer = "[package]\nname = \"viewer\"\nversion = \"0.1.0\"\n";
+        std::fs::write(member.join("Cargo.toml"), viewer).unwrap();
+        assert_eq!(recorded(), None, "a tool that doesn't use the widgets beside it");
+        std::fs::write(member.join("Cargo.toml"), format!("{viewer}[dependencies]\nnotes = {{ path = \"../..\" }}\n")).unwrap();
+        assert_eq!(recorded(), Some("Rust + egui (eframe)"), "the program opens the library's window");
     }
 
     /// #1837: a Rust project rewritten in Python still holds its Cargo.toml until it's moved out.

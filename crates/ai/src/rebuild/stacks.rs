@@ -200,14 +200,18 @@ pub fn used_in(app: &std::path::Path) -> Option<&'static Stack> {
 /// it), and a stack whose non-Node language's files are still in `app` keeps its name (a
 /// Cargo.toml left before a move, #1837). Everything else is read from package.json, as before.
 /// Rust dependencies are read only for the Rust game default, and for a library that came to hold
-/// a program, which then is what gets checked: another named stack's Cargo.toml may be left from
-/// before a move to another language, so it never replaces that stack.
+/// a program (that program's), which then is what gets checked: another named stack's Cargo.toml
+/// may be left from before a move to another language, so it never replaces that stack.
 pub fn recorded_after_build(recorded: &str, app: &std::path::Path) -> Option<&'static Stack> {
     use craft_anything_engines::game::Builder;
     let game = Builder::from_stack(recorded);
-    let library_with_a_program = || is_library(recorded) && !craft_anything_engine::outputs::cargo_programs(app).is_empty();
-    if game == Some(Builder::Rust) || library_with_a_program() {
+    if game == Some(Builder::Rust) {
         return rust_stack_in(app);
+    }
+    if is_library(recorded)
+        && let Some(app_stack) = rust_stack_using(&craft_anything_engine::outputs::cargo_program_dependencies(app))
+    {
+        return Some(app_stack);
     }
     if game.is_some() || holds_its_language(recorded, app) {
         return None;
@@ -223,7 +227,11 @@ pub fn is_rust(stack: &Stack) -> bool {
 /// The Rust stack whose library `app`'s Cargo.toml lists, the first in table order; None when it
 /// lists none the table knows.
 fn rust_stack_in(app: &std::path::Path) -> Option<&'static Stack> {
-    let deps = craft_anything_engine::outputs::cargo_dependencies(app);
+    rust_stack_using(&craft_anything_engine::outputs::cargo_dependencies(app))
+}
+
+/// The first Rust stack in table order whose library is among `deps`.
+fn rust_stack_using(deps: &[String]) -> Option<&'static Stack> {
     catalogue().iter().find(|s| is_rust(s) && s.uses.iter().any(|d| deps.contains(d)) && s.needs.iter().all(|d| deps.contains(d)))
 }
 
@@ -569,6 +577,16 @@ mod tests {
         assert_eq!(recorded(), Some("Rust + egui (eframe)"), "whether or not it is built yet");
         std::fs::write(app.join("Cargo.toml"), "[package]\nname = \"notes\"\nversion = \"0.1.0\"\n").unwrap();
         assert_eq!(recorded(), None, "a program with no window has nothing to picture");
+        // In a workspace, the package that holds the program says what the program uses.
+        std::fs::remove_file(app.join("src/main.rs")).unwrap();
+        let member = app.join("crates/viewer");
+        std::fs::create_dir_all(member.join("src")).unwrap();
+        std::fs::write(app.join("Cargo.toml"), "[package]\nname = \"notes\"\nversion = \"0.1.0\"\n[workspace]\nmembers = [\"crates/*\"]\n").unwrap();
+        std::fs::write(member.join("Cargo.toml"), "[package]\nname = \"viewer\"\nversion = \"0.1.0\"\n[dependencies]\neframe = \"0.37\"\n").unwrap();
+        std::fs::write(member.join("src/lib.rs"), "").unwrap();
+        assert_eq!(recorded(), None, "a member with widgets and no program");
+        std::fs::write(member.join("src/main.rs"), "fn main() {}").unwrap();
+        assert_eq!(recorded(), Some("Rust + egui (eframe)"), "the member's program opens a window");
     }
 
     /// #1837: a Rust project rewritten in Python still holds its Cargo.toml until it's moved out.

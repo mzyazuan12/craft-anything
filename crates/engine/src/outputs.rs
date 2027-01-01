@@ -350,6 +350,8 @@ const MAX_SRC_BIN_ENTRIES: usize = 256;
 struct CargoPrograms {
     /// The declared or discovered program names, best first (see [`built_program`]).
     names: Vec<String>,
+    /// The crates the packages with a program depend on ([`cargo_dependencies`]).
+    dependencies: Vec<String>,
     /// Every package is known to have no program: Cargo's automatic bin discovery is off and
     /// no `[[bin]]` is declared.
     no_program: bool,
@@ -360,7 +362,8 @@ struct CargoPrograms {
 
 /// The programs `app`'s Cargo packages declare or Cargo discovers (`src/main.rs`, `src/bin/…`),
 /// best first (see [`built_program`]).
-pub fn cargo_programs(app: &Path) -> Vec<String> {
+#[cfg(test)]
+fn cargo_programs(app: &Path) -> Vec<String> {
     cargo_programs_known(app).names
 }
 
@@ -369,8 +372,9 @@ pub fn cargo_programs(app: &Path) -> Vec<String> {
 fn cargo_programs_known(app: &Path) -> CargoPrograms {
     let read = |dir: &Path| -> Option<toml::Table> { std::fs::read_to_string(dir.join("Cargo.toml")).ok()?.parse().ok() };
     let Some(root) = read(app) else {
-        return CargoPrograms { names: Vec::new(), no_program: false, incomplete: false };
+        return CargoPrograms { names: Vec::new(), dependencies: Vec::new(), no_program: false, incomplete: false };
     };
+    let mut dependencies = Vec::new();
     let mut no_program = true;
     let mut incomplete = false;
     let mut packages = 0usize;
@@ -443,6 +447,9 @@ fn cargo_programs_known(app: &Path) -> CargoPrograms {
         if autobins || !bins.is_empty() {
             no_program = false;
         }
+        if !bins.is_empty() {
+            dependencies.extend(cargo_dependencies(dir));
+        }
         if let Some(d) = pkg.get("default-run").and_then(|d| d.as_str()) {
             default_run.push(d.to_string());
         }
@@ -461,7 +468,7 @@ fn cargo_programs_known(app: &Path) -> CargoPrograms {
             out.push(name);
         }
     }
-    CargoPrograms { names: out, no_program: no_program && packages > 0, incomplete }
+    CargoPrograms { names: out, dependencies, no_program: no_program && packages > 0, incomplete }
 }
 
 /// The bin names among `src/bin` entry paths, sorted, and whether every entry was read. A failed
@@ -590,6 +597,12 @@ pub fn cargo_dependencies(app: &Path) -> Vec<String> {
         }
     }
     deps
+}
+
+/// [`cargo_dependencies`] of the packages in `app` that have a program, workspace members
+/// included; a package that is only a library adds none.
+pub fn cargo_program_dependencies(app: &Path) -> Vec<String> {
+    cargo_programs_known(app).dependencies
 }
 
 /// The package names a Cargo dependency table lists, by `package` when it renames one.
